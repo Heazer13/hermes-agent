@@ -289,13 +289,12 @@ export function useAgentSidebar(props: ComponentProps<typeof ChatSidebar>) {
     )
 
     const filtered = filterPortalSessions(visible, statusFilter, dotStates, hideMessaging)
-    // Provisional rows belong to the resting, unfiltered list: a status filter
-    // (running, unread, …) has nothing to say about a chat that has never run,
-    // and the archived view is history the draft is not part of yet. Hiding
-    // messaging chats still keeps local unsent drafts visible. In a search they
-    // compete by their own title like any other row.
+    // Provisional rows have no stored status yet. They count as Draft for
+    // status filtering, but never belong to the Archived history.
+    // Hiding messaging chats still keeps local unsent drafts visible.
+    // In a search they compete by their own title like any other row.
     const provisional =
-      showArchived || statusOrArchivedFiltering
+      showArchived || (statusFilter.length > 0 && !statusFilter.includes('draft'))
         ? []
         : isSearching
           ? provisionalChats.filter(row => matches(row))
@@ -311,8 +310,7 @@ export function useAgentSidebar(props: ComponentProps<typeof ChatSidebar>) {
     removed,
     searchRows,
     showArchived,
-    statusFilter,
-    statusOrArchivedFiltering
+    statusFilter
   ])
   useIaSearchMetrics(trimmedQuery, search.pending, search.failed, rows.length)
   const agents = useSimplifiedAgents(rows)

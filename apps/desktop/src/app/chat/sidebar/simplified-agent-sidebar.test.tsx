@@ -201,6 +201,8 @@ describe('Portal sidebar', () => {
   })
   afterEach(async () => {
     cleanup()
+    $freshDraftReady.set(false)
+    $sidebarStatusFilter.set([])
     // Radix restores focus on the next task; finish before JSDOM is torn down.
     const { promise, resolve } = Promise.withResolvers<void>()
     setTimeout(resolve, 0)
@@ -1949,20 +1951,24 @@ describe('Portal sidebar', () => {
     ])
     $freshDraftReady.set(true)
 
-    let view: ReturnType<typeof mount> | undefined
+    const { container } = mount()
+    expect(container.querySelectorAll('.portal-session-row[data-provisional="true"]')).toHaveLength(1)
+    expect(screen.getByText('Chat three')).toBeTruthy()
+    expect(screen.getByText('Chat two')).toBeTruthy()
+    expect(screen.getByText('Chat one')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
+  })
 
-    try {
-      view = mount()
-
-      expect(view.container.querySelectorAll('.portal-session-row[data-provisional="true"]')).toHaveLength(1)
-      expect(screen.getByText('Chat three')).toBeTruthy()
-      expect(screen.getByText('Chat two')).toBeTruthy()
-      expect(screen.getByText('Chat one')).toBeTruthy()
-      expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
-    } finally {
-      view?.unmount()
-      $freshDraftReady.set(false)
-    }
+  it('lists an open unsent chat when the Draft status filter is active', () => {
+    $freshDraftReady.set(true)
+    const { container } = mount()
+    const drafts = () => container.querySelectorAll('.portal-session-row[data-provisional="true"]')
+    expect(drafts()).toHaveLength(1)
+    act(() => $sidebarStatusFilter.set(['draft']))
+    expect(drafts()).toHaveLength(1)
+    expect(screen.queryByText('Regular chat')).toBeNull()
+    act(() => $sidebarStatusFilter.set(['working']))
+    expect(drafts()).toHaveLength(0)
   })
 
   it('snaps Show more to all remaining stored chats when 12 stay hidden beside an open provisional draft', () => {
@@ -1979,22 +1985,12 @@ describe('Portal sidebar', () => {
     )
     $freshDraftReady.set(true)
 
-    let view: ReturnType<typeof mount> | undefined
-
-    try {
-      view = mount()
-
-      // 3 baseline stored chats + provisional draft visible, 12 stored chats hidden (<= snap threshold).
-      expect(view.container.querySelectorAll('.portal-session-row[data-provisional="true"]')).toHaveLength(1)
-      expect(screen.getAllByText(/^Stored chat \d+$/)).toHaveLength(AGENT_CHAT_CAP)
-
-      fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
-
-      expect(screen.getAllByText(/^Stored chat \d+$/)).toHaveLength(AGENT_CHAT_CAP + 12)
-      expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
-    } finally {
-      view?.unmount()
-      $freshDraftReady.set(false)
-    }
+    const { container } = mount()
+    // 3 baseline stored chats + provisional draft visible, 12 stored chats hidden (<= snap threshold).
+    expect(container.querySelectorAll('.portal-session-row[data-provisional="true"]')).toHaveLength(1)
+    expect(screen.getAllByText(/^Stored chat \d+$/)).toHaveLength(AGENT_CHAT_CAP)
+    fireEvent.click(screen.getByRole('button', { name: /Show more/ }))
+    expect(screen.getAllByText(/^Stored chat \d+$/)).toHaveLength(AGENT_CHAT_CAP + 12)
+    expect(screen.queryByRole('button', { name: /Show more/ })).toBeNull()
   })
 })
